@@ -1,0 +1,65 @@
+Background
+
+Meaning: No active surgical action
+What happens: Idle time, camera adjustments, preparation, or pauses
+
+Cautery
+
+Meaning: Stopping bleeding using heat
+What happens: Blood vessels are sealed using an electric cautery tool
+
+Scleral Groove
+
+Meaning: Creating a surgical groove on the eye wall
+What happens: A groove is cut on the sclera to prepare for incision
+
+Sideport
+
+Meaning: Creating a small side entry
+What happens: A secondary incision is made for surgical instruments
+
+OVD Injection
+
+Meaning: Injecting viscoelastic gel
+What happens: Gel is injected to protect internal eye structures
+
+Capsulorrhexis
+
+Meaning: Opening the lens capsule
+What happens: A circular opening is created in the cataract lens capsule
+
+Main Incision Entry
+
+Meaning: Primary surgical entry
+What happens: The main incision is created to access the cataract
+
+Hydroprocedure
+
+Meaning: Separating the cataract lens using fluid
+What happens: Fluid is injected to loosen the lens
+
+Cortical Wash
+
+Meaning: Removing remaining lens material
+What happens: Soft lens material is suctioned out
+
+OVD IOL Insertion
+
+Meaning: Inserting artificial intraocular lens
+What happens: A synthetic lens implant is placed into the eye
+
+OVD Wash
+
+Meaning: Washing out viscoelastic gel
+What happens: Residual gel is removed to restore clarity
+
+Stromal Hydration
+
+Meaning: Sealing the incision using hydration
+What happens: Fluid is injected to seal wound edges
+
+Final Check / Closing
+
+(May be merged under Background in some datasets)
+Meaning: Final inspection and closure
+What happens: Surgeon checks stability and completes surgery

@@ -1,0 +1,146 @@
+/* =========================================
+   CHATGPT-STYLE DARK THEME (NEUTRAL)
+   ========================================= */
+
+:root {
+  /* Backgrounds */
+  --bg-main: #0d0f12;        /* page background */
+  --bg-panel: #16181d;      /* cards / panels */
+  --bg-panel-2: #1b1e24;    /* headers / timeline track */
+
+  /* Borders */
+  --border-subtle: #2a2d34;
+
+  /* Text */
+  --text-primary: #e6e6e6;
+  --text-secondary: #b4b4b4;
+  --text-muted: #8a8a8a;
+
+  /* Accent (very subtle) */
+  --accent: #10a37f; /* ChatGPT green-ish */
+
+  /* Shadows */
+  --shadow-soft: 0 6px 18px rgba(0, 0, 0, 0.6);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Inter";
+  background: var(--bg-main);
+  color: var(--text-primary);
+}
+
+/* -----------------------------------------
+   Typography
+----------------------------------------- */
+
+h1, h2, h3, h4 {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+p, span, li {
+  color: var(--text-secondary);
+}
+
+/* -----------------------------------------
+   Cards / Panels
+----------------------------------------- */
+
+.card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  box-shadow: var(--shadow-soft);
+}
+
+/* -----------------------------------------
+   Tables
+----------------------------------------- */
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th {
+  text-align: left;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 10px;
+}
+
+td {
+  padding: 10px;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* -----------------------------------------
+   Buttons
+----------------------------------------- */
+
+button {
+  background: #20232a;
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #262a33;
+}
+
+/* -----------------------------------------
+   Inputs
+----------------------------------------- */
+
+input[type="file"] {
+  color: var(--text-secondary);
+}
+
+/* -----------------------------------------
+   Timeline
+----------------------------------------- */
+
+.timeline-track {
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border-subtle);
+}
+
+/* -----------------------------------------
+   Animations (very subtle)
+----------------------------------------- */
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-up {
+  animation: fadeUp 0.35s ease-out both;
+}
+
+/* Respect user accessibility settings */
+@media (prefers-reduced-motion: reduce) {
+  .fade-up {
+    animation: none;
+  }
+}
+

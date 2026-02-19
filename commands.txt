@@ -1,0 +1,47 @@
+Training (CV training)
+experiments/train_mstcn_cv.py
+
+run:
+python -m experiments.train_mstcn_cv
+
+Single-model evaluation
+experiments/validate_mstcn.py
+
+Ensemble testing (FINAL numbers)
+experiments/ensemble_test_mstcn.py
+run:
+python -m experiments.ensemble_test_mstcn --config configs/mstcn_sics.yaml
+
+backend run:
+uvicorn backend.app:app --reload
+
+
+PHASE 1: Core Model (foundation)
+models/mstcn/mstcn_pp.py
+models/mstcn/stages.py
+models/mstcn/layers.py
+
+PHASE 2: Data Flow
+data_utils/batch_generator.py
+data_utils/class_weights.py
+utils/cv.py
+
+PHASE 3: Training Logic
+losses/truncated_mse.py
+trainers/mstcn_trainer.py
+experiments/train_mstcn_cv.py
+
+PHASE 4: Evaluation Logic
+evaluation/metrics.py
+evaluation/evaluate.py
+evaluation/bootstrap.py
+experiments/validate_mstcn.py
+experiments/ensemble_test_mstcn.py
+
+PHASE 5: Inference & Backend
+inference/post_processing.py
+inference/predict.py
+backend/config.py
+backend/model_loader.py
+backend/app.py
+backend/schemas.py

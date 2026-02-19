@@ -1,0 +1,85 @@
+# DATASET CONFIGURATION
+dataset:
+  name: SICS-105
+  num_classes: 13               # Paper: phases merged from 20 → 13
+  feature_dim: 1024             # I3D feature dimension
+  fps: 15                       # Paper: I3D extracted at 15 fps
+  sample_rate: 1                # No further subsampling
+
+  paths:
+    features: data/SICS-105/features
+    ground_truth: data/SICS-105/groundTruth
+    mapping: data/SICS-105/mapping.txt
+    splits:
+      train: data/SICS-105/splits/train.split1.bundle
+      test: data/SICS-105/splits/test.split1.bundle
+
+
+# MODEL (MS-TCN++)
+model:
+  architecture: MS-TCN++
+  num_layers_pg: 13             # Paper: optimal via random search
+  num_layers_r: 13              # Paper: optimal
+  num_refinements: 4            # Paper: optimal
+  num_f_maps: 64                # Paper default
+  dropout: 0.5                  # As in original MS-TCN++
+
+
+# LOSS FUNCTIONS
+loss:
+  cross_entropy:
+    type: weighted              # Paper: class-frequency weighting
+    ignore_index: -100
+
+  smoothing_mse:
+    enabled: true
+    lambda: 0.35                # Paper Table 1 → best accuracy
+    truncated: true             # Truncated MSE (MS-TCN++ paper)
+
+
+# OPTIMIZATION
+optimizer:
+  type: Adam
+  lr: 0.0005                    # Paper uses 5e-4
+  weight_decay: 0.0
+
+
+scheduler:
+  type: MultiStepLR
+  milestones: [0.6, 0.9]        # As fraction of total epochs
+  gamma: 0.3
+
+
+# TRAINING
+training:
+  epochs: 40                    # Paper-trained ~2 hours
+  batch_size: 1                 # MS-TCN++ uses batch=1
+  device: cuda                  # fallback handled in code
+  seed: 42
+  save_every: 1                 # Save every epoch
+
+
+# EVALUATION
+evaluation:
+  metrics:
+    - frame_accuracy
+    - edit_score
+    - f1_macro
+    - sensitivity
+    - specificity
+    - roc_auc
+    - pr_auc
+
+  confidence_intervals:
+    enabled: true
+    num_bootstrap: 500           # Paper uses 500 resamplings
+
+
+# INFERENCE
+inference:
+  stage: last                   # Use last refinement stage
+  output_format: phase_names
+  checkpoint: checkpoints/SICS-105/cv_fold_1/epoch-40.pth
+  sample_rate: 1
+  median_kernel: 11
+  min_duration: 30

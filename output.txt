@@ -1,0 +1,8 @@
+===== Evaluation Results =====
+frame_accuracy : 0.79 [0.74 – 0.84]
+edit_score     : 78.17 [71.60 – 84.37]
+sensitivity    : 0.75 [0.69 – 0.80]
+specificity    : 0.98 [0.98 – 0.99]
+roc_auc        : nan [nan – nan]
+pr_auc         : 0.80 [0.76 – 0.85]
+==============================
