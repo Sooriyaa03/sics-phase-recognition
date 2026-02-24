@@ -1,10 +1,29 @@
 import { useState, useEffect } from "react";
-import { clinicalReasons } from "../data/clinicalReasons";
+
+const getPhaseReasons = (phase) => {
+  const reasons = {
+    cautery: "Conjunctival vessel bleeding, fragile vessels in elderly patients, anticoagulant medication history, inadequate initial cautery",
+    scleral_groove: "Thick sclera, difficulty achieving correct depth, surgeon refining tunnel architecture, excess bleeding obscuring view",
+    sideport: "Tight conjunctiva, difficulty positioning entry, eye movement or patient squeeze",
+    OVD_injection: "Shallow anterior chamber, chamber instability, need for additional endothelial protection",
+    capsulorrhexis: "Poor red reflex visibility, fibrotic anterior capsule, small pupil, weak zonules causing capsule instability (very common learning-phase difficulty)",
+    main_incision_entry: "Thick cornea or sclera, difficulty achieving self-sealing tunnel, surgeon adjusting incision size",
+    hydroprocedure: "Dense or mature cataract nucleus (most common cause), incomplete hydrodissection wave, posterior pressure from vitreous, small capsulorrhexis restricting rotation, adhesion between cortex and capsule",
+    cortical_wash: "Adherent cortical fibers, incomplete hydrodissection, weak zonules requiring careful aspiration, posterior capsular instability",
+    OVD_IOL_insertion: "Small capsular bag, difficulty unfolding lens, lens rotation adjustment, residual cortex interfering placement",
+    OVD_wash: "Retained viscoelastic behind IOL, concern for postoperative pressure spike, need to prevent IOL displacement",
+    stromal_hydration: "Wound leak detected, poor wound sealing architecture, low intraocular pressure, need to ensure watertight closure",
+    AB_injection_and_wash: "Subconjunctival resistance, need for adequate antibiotic coverage, concern for wound integrity"
+  };
+  return reasons[phase] || "Various surgical complexities";
+};
 
 export default function Report({ videoName }) {
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
   const [prolongedPhases, setProlongedPhases] = useState([]);
+  const [llmInsights, setLlmInsights] = useState({});
+  const [loadingInsights, setLoadingInsights] = useState(false);
 
   useEffect(() => {
     if (!videoName) return;
@@ -20,16 +39,49 @@ export default function Report({ videoName }) {
             const avg = data.average_phase_durations[phase];
             if (avg > 0) {
               const diff = ((current - avg) / avg) * 100;
-              if (diff > 15) { // More than 15% longer
+              if (diff > 15) {
                 prolonged.push({ phase, diff });
               }
             }
           });
           setProlongedPhases(prolonged);
+          
+          // Generate LLM insights
+          if (prolonged.length > 0) {
+            generateInsights(prolonged);
+          }
         }
       })
       .catch(console.error);
   }, [videoName]);
+  
+  const generateInsights = async (prolongedList) => {
+    setLoadingInsights(true);
+    const insights = {};
+    
+    for (const item of prolongedList) {
+      try {
+        const res = await fetch("http://localhost:8000/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            predictions: [],
+            question: `Based on these clinical factors, write 2-3 sentences explaining why ${item.phase.replace(/_/g, " ")} phase might be prolonged in SICS surgery: ${getPhaseReasons(item.phase)}`,
+          }),
+        });
+        
+        if (res.ok) {
+          const data = await res.json();
+          insights[item.phase] = data.answer;
+        }
+      } catch (err) {
+        console.error(`Failed to get insights for ${item.phase}:`, err);
+      }
+    }
+    
+    setLlmInsights(insights);
+    setLoadingInsights(false);
+  };
 
   const downloadReport = async () => {
     if (!videoName) return;
@@ -109,31 +161,27 @@ export default function Report({ videoName }) {
           <div style={noInsights}>
             All phases completed within expected timeframes.
           </div>
+        ) : loadingInsights ? (
+          <div style={noInsights}>
+            Generating clinical insights...
+          </div>
         ) : (
           <div style={insightsContainer}>
             {prolongedPhases.map((item, i) => {
-              const normalizedPhase = item.phase.toLowerCase();
-              const clinical = clinicalReasons[normalizedPhase];
-              
-              if (!clinical) return null;
+              const insight = llmInsights[item.phase];
               
               return (
                 <div key={i} style={insightCard}>
                   <div style={insightHeader}>
-                    <span style={insightTitle}>{clinical.title}</span>
+                    <span style={insightTitle}>{item.phase.replace(/_/g, " ")} Prolonged</span>
                   </div>
                   <div style={insightDiff}>
                     {item.diff.toFixed(0)}% longer than average
                   </div>
-                  <div style={reasonsTitle}>Possible reasons:</div>
-                  <ul style={reasonsList}>
-                    {clinical.reasons.map((reason, j) => (
-                      <li key={j}>{reason}</li>
-                    ))}
-                  </ul>
-                  {clinical.note && (
-                    <div style={noteStyle}>{clinical.note}</div>
-                  )}
+                  <div style={reasonsTitle}>Clinical Analysis:</div>
+                  <div style={insightText}>
+                    {insight || "No insights available"}
+                  </div>
                 </div>
               );
             })}
@@ -269,6 +317,13 @@ const reasonsTitle = {
   fontWeight: 600,
   color: "var(--text-secondary)",
   marginBottom: "0.4rem",
+};
+
+const insightText = {
+  fontSize: "0.85rem",
+  lineHeight: "1.6",
+  color: "var(--text-secondary)",
+  whiteSpace: "pre-wrap",
 };
 
 const reasonsList = {

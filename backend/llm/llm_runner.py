@@ -54,7 +54,7 @@ def ask_llm(question: str, surgery_data: dict = None) -> str:
     }
     
     try:
-        r = requests.post(OLLAMA_URL, json=payload, timeout=10)
+        r = requests.post(OLLAMA_URL, json=payload, timeout=30)
         r.raise_for_status()
         response = r.json()["response"].strip()
         return response if response else "Unable to generate response."

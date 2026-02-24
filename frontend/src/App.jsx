@@ -73,91 +73,85 @@ export default function App() {
         </div>
 
         {/* ================= HOME TAB ================= */}
-        {activeTab === "home" && (
-          <div style={topGrid}>
-            {/* LEFT */}
-            <section style={leftPanel}>
+        <div style={{...topGrid, display: activeTab === "home" ? "grid" : "none"}}>
+          {/* LEFT */}
+          <section style={leftPanel}>
+            <AnimatedSection>
+              <FileUpload
+                onResult={(res, file) => {
+                  setResult(res);
+                  setVideoUrl(URL.createObjectURL(file));
+                }}
+              />
+            </AnimatedSection>
+
+            {videoUrl && result && (
               <AnimatedSection>
-                <FileUpload
-                  onResult={(res, file) => {
-                    setResult(res);
-                    setVideoUrl(URL.createObjectURL(file));
-                  }}
+                <VideoPlayerWithPhases
+                  ref={videoRef}
+                  videoUrl={videoUrl}
+                  predictions={result.predictions}
+                  fps={15}
+                  onPhaseChange={setCurrentPhase}
                 />
               </AnimatedSection>
+            )}
 
-              {videoUrl && result && (
-                <AnimatedSection>
-                  <VideoPlayerWithPhases
-                    ref={videoRef}
-                    videoUrl={videoUrl}
-                    predictions={result.predictions}
-                    fps={15}
-                    onPhaseChange={setCurrentPhase}
-                  />
-                </AnimatedSection>
-              )}
-
-              {result && (
-                <AnimatedSection>
-                  <PhaseTimeline
-                    predictions={result.predictions}
-                    onJump={handleJumpToTime}
-                  />
-                </AnimatedSection>
-              )}
-
-              {result && (
-                <AnimatedSection>
-                  <PredictionResult result={result} />
-                </AnimatedSection>
-              )}
-            </section>
-
-            {/* RIGHT — TOOLS + LLM */}
-            <aside style={rightPanel}>
-              {result && (
-                <div style={rightCard}>
-                  <ToolsPanel currentPhase={currentPhase} />
-                </div>
-              )}
-              
-              <div style={rightCard}>
-                {llmContext ? (
-                  <LLMAssistant predictions={result?.predictions} />
-                ) : (
-                  <div style={emptyAssistant}>
-                    Upload a video and run prediction to enable the AI assistant.
-                  </div>
-                )}
-              </div>
-            </aside>
-          </div>
-        )}
-
-        {/* ================= ANALYTICS TAB ================= */}
-        {activeTab === "analytics" && (
-          <section style={bottomPanel}>
-            {result ? (
+            {result && (
               <AnimatedSection>
-                <Dashboard />
+                <PhaseTimeline
+                  predictions={result.predictions}
+                  onJump={handleJumpToTime}
+                />
               </AnimatedSection>
-            ) : (
-              <div style={emptyAnalytics}>
-                Run a prediction to view analytics.
-              </div>
+            )}
+
+            {result && (
+              <AnimatedSection>
+                <PredictionResult result={result} />
+              </AnimatedSection>
             )}
           </section>
-        )}
+
+          {/* RIGHT — TOOLS + LLM */}
+          <aside style={rightPanel}>
+            {result && (
+              <div style={rightCard}>
+                <ToolsPanel currentPhase={currentPhase} />
+              </div>
+            )}
+            
+            <div style={rightCard}>
+              {llmContext ? (
+                <LLMAssistant predictions={result?.predictions} />
+              ) : (
+                <div style={emptyAssistant}>
+                  Upload a video and run prediction to enable the AI assistant.
+                </div>
+              )}
+            </div>
+          </aside>
+        </div>
+
+        {/* ================= ANALYTICS TAB ================= */}
+        <section style={{...bottomPanel, display: activeTab === "analytics" ? "block" : "none"}}>
+          {result ? (
+            <AnimatedSection>
+              <Dashboard />
+            </AnimatedSection>
+          ) : (
+            <div style={emptyAnalytics}>
+              Run a prediction to view analytics.
+            </div>
+          )}
+        </section>
 
         {/* ================= REPORT TAB ================= */}
-        {activeTab === "report" && (
-          <section style={bottomPanel}>
-            <AnimatedSection>
-              <Report videoName={result?.video_name} />
-            </AnimatedSection>
-          </section>
-        )}
+        <section style={{...bottomPanel, display: activeTab === "report" ? "block" : "none"}}>
+          <AnimatedSection>
+            <Report videoName={result?.video_name} />
+          </AnimatedSection>
+        </section>
       </div>
     </>
   );

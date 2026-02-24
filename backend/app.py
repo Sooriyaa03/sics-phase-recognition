@@ -148,6 +148,10 @@ async def predict(file: UploadFile = File(...), doctor: str = Form(...)):
 @app.post("/analyze")
 async def analyze(req: AnalyzeRequest):
 
+    if not req.predictions:
+        answer = ask_llm(req.question, None)
+        return {"answer": answer}
+
     phase_counts = {}
     for p in req.predictions:
         phase_counts[p] = phase_counts.get(p, 0) + 1
@@ -158,9 +162,6 @@ async def analyze(req: AnalyzeRequest):
     ]
 
     total_frames = sum(p["frames"] for p in phases)
-
-    if total_frames == 0:
-        raise HTTPException(status_code=400, detail="No predictions provided")
 
     for p in phases:
         p["percent"] = round((p["frames"] / total_frames) * 100, 1)
