@@ -1,7 +1,9 @@
 // src/api.js
-export async function predictPhases(file) {
+
+export async function predictPhases(file, doctor) {
   const formData = new FormData();
   formData.append("file", file);
+  formData.append("doctor", doctor); // 👨‍⚕️ send surgeon name
 
   const response = await fetch("http://127.0.0.1:8000/predict", {
     method: "POST",

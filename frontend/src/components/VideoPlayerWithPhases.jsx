@@ -12,7 +12,7 @@ import {
  * + exposes jumpToTime(seconds) for timeline control
  */
 const VideoPlayerWithPhases = forwardRef(function VideoPlayerWithPhases(
-  { videoUrl, predictions, fps = 15 },
+  { videoUrl, predictions, fps = 15, onPhaseChange },
   ref
 ) {
   const videoRef = useRef(null);
@@ -36,13 +36,15 @@ const VideoPlayerWithPhases = forwardRef(function VideoPlayerWithPhases(
     const updatePhase = () => {
       const frameIndex = Math.floor(video.currentTime * fps);
       if (frameIndex < predictions.length) {
-        setCurrentPhase(predictions[frameIndex]);
+        const phase = predictions[frameIndex];
+        setCurrentPhase(phase);
+        if (onPhaseChange) onPhaseChange(phase);
       }
     };
 
     video.addEventListener("timeupdate", updatePhase);
     return () => video.removeEventListener("timeupdate", updatePhase);
-  }, [predictions, fps]);
+  }, [predictions, fps, onPhaseChange]);
 
   return (
     <div style={cardStyle}>

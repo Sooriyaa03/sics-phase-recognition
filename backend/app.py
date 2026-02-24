@@ -1,7 +1,6 @@
-# backend/app.py
 import os
 import numpy as np
-from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi import FastAPI, UploadFile, File, HTTPException, Form
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List
@@ -14,8 +13,16 @@ from backend.schemas import PredictionResponse
 from backend.analytics.phase_analysis import longest_phase
 from backend.analytics.risk_detection import detect_risks
 from backend.analytics.efficiency import compute_efficiency
-from backend.router.question_router import classify_question
-from backend.llm.llm_runner import explain
+from backend.analytics.surgery_store import add_surgery, SURGERY_DB
+from backend.analytics.current_prediction import set_current_prediction
+from backend.analytics.dashboard_engine import (
+    compute_average_phase_durations,
+    compute_relative_efficiency,
+)
+from backend.llm.llm_runner import ask_llm
+from backend.router.dashboard_router import router as dashboard_router
+from backend.router.report_router import router as report_router
+from backend.router.surgery_router import router as surgery_router
 
 # -------------------------
 # App init
@@ -30,12 +37,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(dashboard_router)
+app.include_router(report_router)
+app.include_router(surgery_router)
+
 cfg = load_config()
 predictor, device = load_predictor(cfg)
 inference_cfg = cfg.get("inference", {})
 
 FEATURES_DIR = cfg["dataset"]["paths"]["features"]
-
 
 # -------------------------
 # Request schema
@@ -49,7 +59,7 @@ class AnalyzeRequest(BaseModel):
 # Predict endpoint
 # -------------------------
 @app.post("/predict", response_model=PredictionResponse)
-async def predict(file: UploadFile = File(...)):
+async def predict(file: UploadFile = File(...), doctor: str = Form(...)):
 
     if not file.filename.endswith((".mp4", ".avi", ".mov")):
         raise HTTPException(
@@ -73,10 +83,62 @@ async def predict(file: UploadFile = File(...)):
         inference_cfg=inference_cfg
     )
 
+    # -------------------------
+    # Build phase statistics
+    # -------------------------
+    phase_counts = {}
+    for p in preds:
+        phase_counts[p] = phase_counts.get(p, 0) + 1
+
+    phases = [
+        {"name": name, "frames": frames}
+        for name, frames in phase_counts.items()
+    ]
+
+    total_frames = len(preds)
+
+    for p in phases:
+        p["percent"] = round((p["frames"] / total_frames) * 100, 1)
+
+    # -------------------------
+    # Workflow efficiency (quality)
+    # -------------------------
+    efficiency_score = compute_efficiency(phases, preds)
+
+    # -------------------------
+    # Relative efficiency (performance vs average)
+    # -------------------------
+    relative_efficiency = None
+
+    if SURGERY_DB:
+        averages = compute_average_phase_durations(SURGERY_DB)
+
+        current_counts = {p["name"]: p["frames"] for p in phases}
+
+        relative_efficiency = compute_relative_efficiency(
+            current_counts,
+            averages
+        )
+
+    # -------------------------
+    # DON'T store surgery - only store when added to average
+    # Store temporarily for dashboard display
+    # -------------------------
+    set_current_prediction(
+        video_name=video_name,
+        predictions=preds,
+        phases=phases,
+        total_frames=total_frames,
+        efficiency_score=efficiency_score,
+        surgeon=doctor
+    )
+
     return PredictionResponse(
         video_name=video_name,
         num_frames=len(preds),
-        predictions=preds
+        predictions=preds,
+        efficiency=efficiency_score,
+        relative_efficiency=relative_efficiency
     )
 
 
@@ -86,9 +148,6 @@ async def predict(file: UploadFile = File(...)):
 @app.post("/analyze")
 async def analyze(req: AnalyzeRequest):
 
-    # -------------------------
-    # Build phase statistics
-    # -------------------------
     phase_counts = {}
     for p in req.predictions:
         phase_counts[p] = phase_counts.get(p, 0) + 1
@@ -100,95 +159,26 @@ async def analyze(req: AnalyzeRequest):
 
     total_frames = sum(p["frames"] for p in phases)
 
+    if total_frames == 0:
+        raise HTTPException(status_code=400, detail="No predictions provided")
+
     for p in phases:
         p["percent"] = round((p["frames"] / total_frames) * 100, 1)
 
-    # -------------------------
-    # Analytics
-    # -------------------------
     risks = detect_risks(phases)
     efficiency_score = compute_efficiency(phases, req.predictions)
 
-    qtype = classify_question(req.question.lower())
-
-    # =========================
-    # ANALYTIC
-    # =========================
-    if qtype == "analytic":
-
-        if "longest" in req.question.lower():
-            lp = longest_phase(phases)
-
-            return {
-                "type": "analytic",
-                "answer": (
-                    f"The longest phase was **{lp['name']}**, "
-                    f"lasting {lp['frames']} frames "
-                    f"({lp['percent']}% of total surgery time)."
-                ),
-                "risks": risks,
-                "efficiency": efficiency_score
-            }
-
-        if "exceeded" in req.question.lower() or "average" in req.question.lower():
-            avg_frames = total_frames / len(phases)
-
-            exceeded = [p for p in phases if p["frames"] > avg_frames]
-
-            return {
-                "type": "analytic",
-                "answer": "Phases exceeding average duration:",
-                "phases": exceeded,
-                "risks": risks,
-                "efficiency": efficiency_score
-            }
-
-        return {
-            "type": "analytic",
-            "answer": "Analytic question processed.",
-            "risks": risks,
-            "efficiency": efficiency_score
-        }
-
-    # =========================
-    # INTERPRETIVE
-    # =========================
-    if qtype == "interpretive":
-        explanation = explain(req.question).rstrip(".") + "."
-
-        return {
-            "type": "interpretive",
-            "answer": explanation,
-            "risks": risks,
-            "efficiency": efficiency_score
-        }
-
-    # =========================
-    # MIXED
-    # =========================
-    if qtype == "mixed":
-        lp = longest_phase(phases)
-
-        prompt = (
-            f"Phase: {lp['name']}\n"
-            f"Duration: {lp['frames']} frames "
-            f"({lp['percent']}%)\n\n"
-            f"Explain briefly why this phase may take longer."
-        )
-
-        explanation = explain(prompt).rstrip(".") + "."
-
-        return {
-            "type": "mixed",
-            "analytics": lp,
-            "explanation": explanation,
-            "risks": risks,
-            "efficiency": efficiency_score
-        }
-
+    surgery_context = {
+        "total_frames": total_frames,
+        "efficiency": efficiency_score,
+        "phases": phases,
+        "risks": risks
+    }
+    
+    answer = ask_llm(req.question, surgery_context)
+    
     return {
-        "type": "unknown",
-        "answer": "Unable to classify question.",
+        "answer": answer,
         "risks": risks,
         "efficiency": efficiency_score
     }

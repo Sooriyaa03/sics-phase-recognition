@@ -1,21 +1,26 @@
-// src/components/FileUpload.jsx
 import { useState } from "react";
 import { predictPhases } from "../api";
 
 export default function FileUpload({ onResult }) {
   const [file, setFile] = useState(null);
+  const [doctor, setDoctor] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const handleSubmit = async () => {
     if (!file) return;
+    if (!doctor.trim()) {
+      setError("Please enter doctor name");
+      return;
+    }
 
     setLoading(true);
     setError("");
 
     try {
-      const result = await predictPhases(file);
+      const result = await predictPhases(file, doctor);
       onResult(result, file);
+      setDoctor("");
     } catch (e) {
       setError(e.message || "Prediction failed");
     } finally {
@@ -32,6 +37,15 @@ export default function FileUpload({ onResult }) {
         accept="video/*"
         onChange={(e) => setFile(e.target.files[0])}
         style={inputStyle}
+      />
+
+      {/* 👨‍⚕️ Doctor Name Input */}
+      <input
+        type="text"
+        placeholder="Doctor / Surgeon Name"
+        value={doctor}
+        onChange={(e) => setDoctor(e.target.value)}
+        style={textInputStyle}
       />
 
       <button
@@ -51,13 +65,11 @@ export default function FileUpload({ onResult }) {
   );
 }
 
-/* ===============================
-   STYLES — CHATGPT DARK
-   =============================== */
+/* =============================== */
 
 const cardStyle = {
-  background: "var(--bg-panel)",            // #16181d
-  border: "1px solid var(--border-subtle)", // #2a2d34
+  background: "var(--bg-panel)",
+  border: "1px solid var(--border-subtle)",
   borderRadius: "12px",
   padding: "1.2rem",
   boxShadow: "var(--shadow-soft)",
@@ -72,8 +84,19 @@ const titleStyle = {
 
 const inputStyle = {
   display: "block",
-  marginBottom: "0.9rem",
+  marginBottom: "0.6rem",
   color: "var(--text-secondary)",
+};
+
+const textInputStyle = {
+  display: "block",
+  width: "100%",
+  marginBottom: "0.9rem",
+  padding: "6px 8px",
+  borderRadius: "6px",
+  border: "1px solid var(--border-subtle)",
+  background: "#20232a",
+  color: "var(--text-primary)",
 };
 
 const buttonStyle = {
@@ -89,5 +112,5 @@ const buttonStyle = {
 const errorStyle = {
   marginTop: "0.7rem",
   fontSize: "0.8rem",
-  color: "#f87171", // muted red, readable on dark
+  color: "#f87171",
 };

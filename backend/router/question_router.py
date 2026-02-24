@@ -3,12 +3,13 @@ import re
 ANALYTIC_KEYWORDS = [
     "longest", "shortest", "list", "which", "how many",
     "exceeded", "greater", "less", "average", "duration",
-    "time taken", "percentage"
+    "time taken", "percentage", "threshold"
 ]
 
 INTERPRETIVE_KEYWORDS = [
     "why", "explain", "reason", "interpret",
-    "cause", "indicate", "significance"
+    "cause", "indicate", "significance", "can have",
+    "may have", "risk of", "bleeding", "complication"
 ]
 
 def classify_question(question: str) -> str:
@@ -17,8 +18,9 @@ def classify_question(question: str) -> str:
     has_analytic = any(k in q for k in ANALYTIC_KEYWORDS)
     has_interpretive = any(k in q for k in INTERPRETIVE_KEYWORDS)
 
-    if has_analytic and has_interpretive:
-        return "mixed"
+    # Prioritize interpretive for medical questions
+    if has_interpretive:
+        return "interpretive"
     if has_analytic:
         return "analytic"
-    return "interpretive"
+    return "interpretive"  # Default to interpretive for general questions
