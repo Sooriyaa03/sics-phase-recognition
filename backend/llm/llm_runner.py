@@ -18,7 +18,7 @@ SICS Surgery Phases:
 
 Key Facts:
 - Lens is inserted during IOL Implantation phase
-- Efficiency score 85+: Excellent, 70-84: Good, <70: Needs improvement
+- Video recorded at 15 frames per second
 """
 
 def ask_llm(question: str, surgery_data: dict = None) -> str:
@@ -26,14 +26,18 @@ def ask_llm(question: str, surgery_data: dict = None) -> str:
     prompt = f"{SICS_KNOWLEDGE}\n\n"
     
     if surgery_data:
+        total_frames = surgery_data.get('total_frames', 0)
+        total_minutes = round(total_frames / 15 / 60, 1)  # Convert frames to minutes (15 fps)
+        
         prompt += f"Current Surgery Data:\n"
-        prompt += f"- Total frames: {surgery_data.get('total_frames', 'N/A')}\n"
-        prompt += f"- Efficiency score: {surgery_data.get('efficiency', 'N/A')}/100\n"
+        prompt += f"- Total duration: {total_minutes} minutes\n"
         
         if surgery_data.get('phases'):
             prompt += f"\nPhase Breakdown:\n"
             for p in surgery_data['phases']:
-                prompt += f"- {p['name']}: {p['frames']} frames ({p.get('percent', 0)}%)\n"
+                frames = p['frames']
+                minutes = round(frames / 15 / 60, 1)
+                prompt += f"- {p['name']}: {minutes} minutes ({p.get('percent', 0)}%)\n"
         
         if surgery_data.get('risks'):
             prompt += f"\nRisks detected: {len(surgery_data['risks'])}\n"

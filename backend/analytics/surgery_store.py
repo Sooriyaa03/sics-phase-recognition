@@ -4,9 +4,7 @@ from backend.analytics.phase_switches import calculate_phase_switches
 
 DATA_FILE = "backend/data/surgeries.json"
 
-# -------------------------
 # Load existing surgeries
-# -------------------------
 def _load_data():
     if not os.path.exists(DATA_FILE):
         return []
@@ -18,9 +16,7 @@ def _load_data():
             return []
 
 
-# -------------------------
 # Save surgeries
-# -------------------------
 def _save_data(data):
     with open(DATA_FILE, "w") as f:
         json.dump(data, f, indent=2)
@@ -30,9 +26,7 @@ def _save_data(data):
 SURGERY_DB = _load_data()
 
 
-# -------------------------
 # Toggle include in average
-# -------------------------
 def toggle_include_in_average(video_name, include):
     for surgery in SURGERY_DB:
         if surgery["video_name"] == video_name:
@@ -42,25 +36,24 @@ def toggle_include_in_average(video_name, include):
     return False
 
 
-# -------------------------
 # Add surgery safely
-# -------------------------
 def add_surgery(video_name, predictions, phases,
                 total_frames, efficiency_score, surgeon):
+    print(f"\nAdding surgery to database: {video_name} by {surgeon}")
 
-    # ❌ Prevent duplicates
+    # Prevent duplicates
     for surgery in SURGERY_DB:
         if surgery["video_name"] == video_name:
-            print(f"⚠ Surgery '{video_name}' already exists. Skipping.")
+            print(f"Surgery already exists, skipping\n")
             return
 
     # Calculate phase switches
     total_switches, phase_repetitions = calculate_phase_switches(predictions)
+    print(f"Phase switches: {total_switches}")
 
     record = {
         "video_name": video_name,
         "surgeon": surgeon,
-        "predictions": predictions,
         "phases": phases,
         "total_frames": total_frames,
         "efficiency_score": efficiency_score,
@@ -71,5 +64,4 @@ def add_surgery(video_name, predictions, phases,
 
     SURGERY_DB.append(record)
     _save_data(SURGERY_DB)
-
-    print(f"✅ Surgery '{video_name}' saved.")
+    print(f"Saved to database ({len(SURGERY_DB)} total surgeries)\n")

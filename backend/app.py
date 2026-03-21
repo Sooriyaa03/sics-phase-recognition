@@ -24,9 +24,7 @@ from backend.router.dashboard_router import router as dashboard_router
 from backend.router.report_router import router as report_router
 from backend.router.surgery_router import router as surgery_router
 
-# -------------------------
 # App init
-# -------------------------
 app = FastAPI(title="SICS Phase Recognition API")
 
 app.add_middleware(
@@ -47,19 +45,18 @@ inference_cfg = cfg.get("inference", {})
 
 FEATURES_DIR = cfg["dataset"]["paths"]["features"]
 
-# -------------------------
 # Request schema
-# -------------------------
 class AnalyzeRequest(BaseModel):
     predictions: List[str]
     question: str
 
 
-# -------------------------
 # Predict endpoint
-# -------------------------
 @app.post("/predict", response_model=PredictionResponse)
 async def predict(file: UploadFile = File(...), doctor: str = Form(...)):
+    print("\n" + "="*70)
+    print("PREDICTION PIPELINE STARTED")
+    print("="*70)
 
     if not file.filename.endswith((".mp4", ".avi", ".mov")):
         raise HTTPException(
@@ -69,6 +66,8 @@ async def predict(file: UploadFile = File(...), doctor: str = Form(...)):
 
     video_name = os.path.splitext(file.filename)[0]
     feature_path = os.path.join(FEATURES_DIR, f"{video_name}.npy")
+    print(f"\nVideo: {video_name}")
+    print(f"Surgeon: {doctor}")
 
     if not os.path.exists(feature_path):
         raise HTTPException(
@@ -77,15 +76,16 @@ async def predict(file: UploadFile = File(...), doctor: str = Form(...)):
         )
 
     features = np.load(feature_path)
+    print(f"Loaded features: {features.shape[1]} frames\n")
 
+    print("[1/5] Generating predictions from model...")
     preds = predictor.predict_from_features(
         features,
         inference_cfg=inference_cfg
     )
+    print(f"      Generated {len(preds)} frame predictions\n")
 
-    # -------------------------
-    # Build phase statistics
-    # -------------------------
+    print("[2/5] Aggregating phase statistics...")
     phase_counts = {}
     for p in preds:
         phase_counts[p] = phase_counts.get(p, 0) + 1
@@ -99,31 +99,30 @@ async def predict(file: UploadFile = File(...), doctor: str = Form(...)):
 
     for p in phases:
         p["percent"] = round((p["frames"] / total_frames) * 100, 1)
+    
+    print(f"      Found {len(phases)} phases in {total_frames} frames\n")
 
-    # -------------------------
-    # Workflow efficiency (quality)
-    # -------------------------
+    print("[3/5] Computing workflow efficiency (efficiency.py)...")
     efficiency_score = compute_efficiency(phases, preds)
+    print(f"      Workflow efficiency: {efficiency_score}%\n")
 
-    # -------------------------
-    # Relative efficiency (performance vs average)
-    # -------------------------
+    print("[4/5] Computing relative efficiency (dashboard_engine.py)...")
     relative_efficiency = None
 
     if SURGERY_DB:
+        print(f"      Comparing against {len(SURGERY_DB)} surgeries in database")
         averages = compute_average_phase_durations(SURGERY_DB)
 
         current_counts = {p["name"]: p["frames"] for p in phases}
-
         relative_efficiency = compute_relative_efficiency(
             current_counts,
             averages
         )
+        print(f"      Relative efficiency: {relative_efficiency}%\n")
+    else:
+        print("      No database available for comparison\n")
 
-    # -------------------------
-    # DON'T store surgery - only store when added to average
-    # Store temporarily for dashboard display
-    # -------------------------
+    print("[5/5] Storing prediction (current_prediction.py)...")
     set_current_prediction(
         video_name=video_name,
         predictions=preds,
@@ -132,6 +131,11 @@ async def predict(file: UploadFile = File(...), doctor: str = Form(...)):
         efficiency_score=efficiency_score,
         surgeon=doctor
     )
+    print("      Stored temporarily (not saved to database yet)")
+
+    print("\n" + "="*70)
+    print("PIPELINE COMPLETE")
+    print("="*70 + "\n")
 
     return PredictionResponse(
         video_name=video_name,
@@ -142,9 +146,7 @@ async def predict(file: UploadFile = File(...), doctor: str = Form(...)):
     )
 
 
-# -------------------------
 # ANALYZE endpoint
-# -------------------------
 @app.post("/analyze")
 async def analyze(req: AnalyzeRequest):
 
