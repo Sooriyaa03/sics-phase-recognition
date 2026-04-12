@@ -11,6 +11,7 @@ import LLMAssistant from "./components/LLMAssistant";
 import ToolsPanel from "./components/ToolsPanel";
 import Dashboard from "./components/Dashboard";
 import Report from "./components/Report";
+import AdminPanel from "./components/AdminPanel";
 
 export default function App() {
   const [result, setResult] = useState(null);
@@ -69,6 +70,12 @@ export default function App() {
             onClick={() => setActiveTab("report")}
           >
             Report
+          </button>
+          <button
+            style={activeTab === "admin" ? activeTabStyle : tabStyle}
+            onClick={() => setActiveTab("admin")}
+          >
+            Admin
           </button>
         </div>
 
@@ -150,6 +157,13 @@ export default function App() {
         <section style={{...bottomPanel, display: activeTab === "report" ? "block" : "none"}}>
           <AnimatedSection>
             <Report videoName={result?.video_name} />
+          </AnimatedSection>
+        </section>
+
+        {/* ================= ADMIN TAB ================= */}
+        <section style={{...bottomPanel, display: activeTab === "admin" ? "block" : "none"}}>
+          <AnimatedSection>
+            <AdminPanel />
           </AnimatedSection>
         </section>
       </div>

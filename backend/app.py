@@ -23,6 +23,7 @@ from backend.llm.llm_runner import ask_llm
 from backend.router.dashboard_router import router as dashboard_router
 from backend.router.report_router import router as report_router
 from backend.router.surgery_router import router as surgery_router
+from backend.router.admin_router import router as admin_router
 
 # App init
 app = FastAPI(title="SICS Phase Recognition API")
@@ -38,6 +39,7 @@ app.add_middleware(
 app.include_router(dashboard_router)
 app.include_router(report_router)
 app.include_router(surgery_router)
+app.include_router(admin_router)
 
 cfg = load_config()
 predictor, device = load_predictor(cfg)

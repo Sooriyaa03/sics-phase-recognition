@@ -60,6 +60,7 @@ def add_surgery(video_name, predictions, phases,
         "phase_switches": total_switches,
         "phase_repetitions": phase_repetitions,
         "include_in_average": False,  # Default: not included
+        "valid": True,
     }
 
     SURGERY_DB.append(record)

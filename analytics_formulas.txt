@@ -1,0 +1,400 @@
+================================================================================
+  SICS PHASE RECOGNITION SYSTEM — ANALYTICS FORMULA REFERENCE
+  Source files: efficiency.py | dashboard_engine.py | competency.py | phase_switches.py
+================================================================================
+
+
+────────────────────────────────────────────────────────────────────────────────
+SECTION 1 — ANALYTICS TAB
+────────────────────────────────────────────────────────────────────────────────
+
+1.1  PHASE PERCENTAGE
+─────────────────────
+For each phase detected in a surgery:
+
+    phase_percent = (phase_frames / total_frames) * 100
+
+Where:
+    phase_frames  = number of frames classified as that phase
+    total_frames  = total number of frames in the surgery
+
+
+1.2  SURGERY DURATION
+──────────────────────
+Converted from frame count at 15 fps:
+
+    duration_seconds = total_frames / 15
+    duration_minutes = duration_seconds / 60
+
+
+1.3  WORKFLOW EFFICIENCY SCORE
+───────────────────────────────
+Source: efficiency.py → compute_efficiency()
+
+Starts at 100. Penalties are subtracted. Final score is clamped between 40 and 100.
+
+    score = 100
+
+    Step 1 — Background / Idle Time Penalty:
+        background_percent = (background_frames / total_frames) * 100
+
+        if background_percent > 30  →  score -= 20
+        if background_percent > 20  →  score -= 10
+        if background_percent > 10  →  score -= 5
+
+    Step 2 — Dominant Phase Penalty:
+        For each phase:
+            phase_percent = (phase_frames / total_frames) * 100
+            if phase_percent > 35  →  score -= 10  (applied once, first offender only)
+
+    Step 3 — Critical Phase Prolongation Penalties:
+        stromal_hydration_percent = (stromal_hydration_frames / total_frames) * 100
+        if stromal_hydration_percent > 25  →  score -= 10
+
+        hydroprocedure_percent = (hydroprocedure_frames / total_frames) * 100
+        if hydroprocedure_percent > 35  →  score -= 8
+
+        scleral_groove_percent = (scleral_groove_frames / total_frames) * 100
+        if scleral_groove_percent > 35  →  score -= 8
+
+    Step 4 — Workflow Instability Penalty:
+        Count transitions: a transition occurs whenever predictions[i] != predictions[i-1]
+        segments = number of transitions + 1
+
+        if segments > 40  →  score -= 10
+        if segments > 20  →  score -= 5
+
+    Final clamping:
+        efficiency_score = max(40, min(100, score))
+
+    Maximum possible penalty: -56
+    Minimum possible score:    40
+
+
+1.4  AVERAGE PHASE DURATIONS (BASELINE)
+────────────────────────────────────────
+Source: dashboard_engine.py → compute_average_phase_durations()
+
+Only surgeries marked include_in_average = True are used.
+
+    avg_frames[phase] = mean( frames[phase] across all included surgeries )
+
+Where mean() is the arithmetic mean:
+
+    mean = sum(values) / count(values)
+
+
+1.5  RELATIVE EFFICIENCY SCORE
+────────────────────────────────
+Source: dashboard_engine.py → compute_relative_efficiency()
+
+Compares the current surgery against the historical average on a per-phase basis.
+Background phase is excluded from this calculation.
+
+    For each phase in average_counts:
+
+        ratio     = avg_frames[phase] / current_frames[phase]
+        score     = ratio * 100
+
+        deviation = |current_frames[phase] - avg_frames[phase]| / avg_frames[phase]
+
+        Deviation penalty:
+            if deviation > 0.40  →  penalty = 15
+            if deviation > 0.25  →  penalty = 8
+            if deviation > 0.15  →  penalty = 4
+            else                 →  penalty = 0
+
+        phase_score = score - penalty
+
+    relative_efficiency = mean( phase_score across all valid phases )
+
+Interpretation:
+    score = 100   →  exactly average
+    score > 100   →  faster than average
+    score < 100   →  slower than average
+
+Display labels:
+    score > 105   →  "Faster than average"
+    score 95–105  →  "Average"
+    score < 95    →  "Slower than average"
+
+
+1.6  RELATIVE EFFICIENCY TREND
+────────────────────────────────
+Source: dashboard_engine.py → compute_relative_efficiency_trend()
+
+For each surgery i in the database (chronological order):
+
+    if i == 0:
+        trend[0] = 100  (first surgery is the baseline, no prior average exists)
+
+    if i > 0:
+        averages = compute_average_phase_durations( surgeries[0 : i] )
+        trend[i] = compute_relative_efficiency( surgeries[i], averages )
+
+The trend array is plotted as a line chart showing how each successive surgery
+performed relative to all surgeries that came before it.
+
+
+1.7  SURGEON RELATIVE PERFORMANCE
+───────────────────────────────────
+Source: dashboard_engine.py → compute_surgeon_relative_performance()
+
+For each surgery i in the database:
+
+    if i == 0:
+        surgeon_scores[surgeon].append(100)
+
+    if i > 0:
+        averages = compute_average_phase_durations( surgeries[0 : i] )
+        score    = compute_relative_efficiency( surgeries[i], averages )
+        surgeon_scores[surgeon].append(score)
+
+Final per-surgeon score:
+
+    surgeon_performance[surgeon] = mean( surgeon_scores[surgeon] )
+
+This gives each surgeon a single average relative efficiency score across all
+their surgeries, used in the bar chart comparison.
+
+
+1.8  PHASE SWITCHES
+────────────────────
+Source: phase_switches.py → calculate_phase_switches()
+
+    total_switches = 0
+    for i in range(1, len(predictions)):
+        if predictions[i] != predictions[i-1]:
+            total_switches += 1
+            phase_repetitions[predictions[i]] += 1
+
+phase_repetitions counts how many times each phase was re-entered after
+previously leaving it (i.e. how many times the surgeon returned to a phase).
+
+
+1.9  PHASE SWITCH PROFICIENCY LABEL
+─────────────────────────────────────
+Displayed in the Analytics summary card:
+
+    switch_diff = ((current_switches - avg_switches) / avg_switches) * 100
+
+    if switch_diff > 15   →  "More switches (less proficient)"
+    if switch_diff < -15  →  "Fewer switches (more proficient)"
+    else                  →  "Average proficiency"
+
+
+────────────────────────────────────────────────────────────────────────────────
+SECTION 2 — SCORECARD TAB
+────────────────────────────────────────────────────────────────────────────────
+
+Source: competency.py → assess_competency()
+
+
+2.1  PHASE DEVIATION
+─────────────────────
+For each surgical phase (background excluded):
+
+    deviation = (current_frames - avg_frames) / avg_frames
+
+    Positive deviation  →  surgeon was slower than average for this phase
+    Negative deviation  →  surgeon was faster than average for this phase
+
+    deviation_pct = deviation * 100   (displayed as a percentage)
+
+
+2.2  PHASE SCORE (per phase)
+─────────────────────────────
+    phase_score = max(0,  100 - |deviation| * 100)
+
+    Interpretation:
+        phase_score = 100   →  exactly at average duration
+        phase_score = 0     →  100% or more deviation from average
+
+    Status classification:
+        |deviation| <= 0.15  →  "optimal"
+        deviation  >  0.15   →  "slow"
+        deviation  < -0.15   →  "fast"
+
+
+2.3  WEAK PHASE IDENTIFICATION
+───────────────────────────────
+A phase is flagged as weak if:
+
+    deviation > 0.30   (i.e. the surgeon took more than 30% longer than average)
+
+The weak phase reason string is:
+    "{Phase Name} took {deviation * 100}% longer than average"
+
+
+2.4  WORKFLOW SMOOTHNESS SCORE
+───────────────────────────────
+Based on phase switches relative to the expected number of transitions.
+Expected transitions for 11 SICS phases = 10 (one transition between each consecutive phase).
+
+    expected_switches = 10
+
+    if phase_switches <= 10          →  smoothness = 100
+    if phase_switches <= 15  (1.5x)  →  smoothness = 80
+    if phase_switches <= 25  (2.5x)  →  smoothness = 60
+    if phase_switches <= 40  (4.0x)  →  smoothness = 40
+    if phase_switches >  40          →  smoothness = 20
+
+
+2.5  PHASE ORDER CORRECTNESS SCORE
+────────────────────────────────────
+Expected canonical SICS phase order:
+    cautery → scleral_groove → side_port → main_incision_entry → ovd_injection
+    → capsulorrhexis → hydroprocedure → ovd_iol_insertion → cortical_wash
+    → ovd_wash → stromal_hydration
+
+Algorithm:
+    1. Extract phases present in the surgery (background excluded), in the order
+       they first appear.
+    2. Filter the expected order to only include phases that are present.
+    3. Count mismatches: positions where the actual order differs from expected.
+
+    mismatches = count of phases whose actual position != expected position
+
+    order_score = max(0,  round(100 - (mismatches / total_expected_phases) * 100))
+
+
+2.6  RISK INDICATORS
+─────────────────────
+Triggered automatically based on the following conditions:
+
+    Condition                                    Type
+    ─────────────────────────────────────────    ────────
+    background_percent > 20%                     Warning
+    Any phase repeated exactly 2 times           Warning
+    Any phase repeated 3 or more times           Critical
+    efficiency_score < 60                        Critical
+
+
+2.7  AVERAGE PHASE SCORE
+─────────────────────────
+    avg_phase_score = mean( phase_score for all phases with a valid baseline )
+
+
+2.8  COMPOSITE SKILL SCORE
+───────────────────────────
+Weighted combination of four components:
+
+    skill_score = (avg_phase_score  * 0.40)
+                + (efficiency_score * 0.30)
+                + (smoothness       * 0.20)
+                + (order_score      * 0.10)
+
+    Weight breakdown:
+        40%  →  Phase deviation scores (how close each phase was to average duration)
+        30%  →  Workflow efficiency score (idle time, dominant phases, instability)
+        20%  →  Workflow smoothness (phase switching behaviour)
+        10%  →  Phase order correctness (adherence to canonical SICS sequence)
+
+
+2.9  SKILL LEVEL CLASSIFICATION
+─────────────────────────────────
+    skill_score >= 78  →  Advanced
+    skill_score >= 55  →  Intermediate
+    skill_score <  55  →  Beginner
+
+
+────────────────────────────────────────────────────────────────────────────────
+SECTION 3 — TRAINER VIEW TAB
+────────────────────────────────────────────────────────────────────────────────
+
+Source: competency.py → assess_surgeon_history()
+
+
+3.1  PER-SURGEON AVERAGE EFFICIENCY
+─────────────────────────────────────
+    avg_efficiency[surgeon] = mean( efficiency_score across all valid surgeries )
+
+Only surgeries where valid = True are included.
+
+
+3.2  PER-SURGEON AVERAGE SKILL SCORE
+──────────────────────────────────────
+    avg_skill_score[surgeon] = mean( skill_score across all valid surgeries )
+
+Each individual skill_score is computed using the composite formula in Section 2.8.
+
+
+3.3  WEAK PHASE IDENTIFICATION (ACROSS SURGERIES)
+───────────────────────────────────────────────────
+For each surgery, weak phases are identified using the threshold in Section 2.3
+(deviation > 0.30).
+
+Across all of a surgeon's surgeries, the frequency of each weak phase is counted:
+
+    weak_phase_counts[phase] = number of surgeries where that phase was flagged as weak
+
+The most consistently weak phase is:
+
+    top_weak_phase = phase with the highest weak_phase_counts value
+
+
+3.4  PROGRESS DELTA
+────────────────────
+Requires at least 4 surgeries. Compares the average skill score of the first
+half of the surgeon's history against the second half.
+
+    mid   = floor( total_surgeries / 2 )
+
+    first_half_avg  = mean( skill_scores[0 : mid] )
+    second_half_avg = mean( skill_scores[mid : end] )
+
+    progress = second_half_avg - first_half_avg
+
+    Interpretation:
+        progress > 0   →  surgeon is improving
+        progress < 0   →  surgeon is declining
+        progress = 0   →  no change
+
+    Display colour:
+        progress > +5   →  green
+        progress < -5   →  red
+        -5 to +5        →  yellow (stable)
+
+
+3.5  SKILL TREND SPARKLINE
+───────────────────────────
+The skill_trend array is the ordered list of individual skill_score values
+across all of a surgeon's surgeries, used to draw the mini sparkline chart
+in the trainer dashboard table.
+
+    skill_trend = [ skill_score(surgery_1), skill_score(surgery_2), ... ]
+
+
+3.6  TRAINER DASHBOARD SORTING
+────────────────────────────────
+Surgeons are sorted by avg_skill_score in descending order by default.
+The table supports click-to-sort on: surgery_count, avg_efficiency, avg_skill_score.
+
+
+3.7  WEAK PHASE SUMMARY BAR (BOTTOM OF TRAINER VIEW)
+──────────────────────────────────────────────────────
+For each phase that appears as a weak phase for any surgeon:
+
+    trainee_count[phase] = number of distinct surgeons who have that phase as their top weak phase
+
+    bar_width = (trainee_count[phase] / total_surgeons) * 100%
+
+This shows which phases are systemic training gaps across the entire cohort.
+
+
+================================================================================
+  NOTES
+================================================================================
+
+- All frame counts are at 15 fps (frames per second).
+- "Average" always refers to the arithmetic mean of surgeries marked
+  include_in_average = True in the database.
+- Surgeries marked valid = False are excluded from all Trainer View calculations
+  but are still visible in the Admin panel.
+- The relative efficiency baseline is computed dynamically at query time —
+  it is not stored permanently. Adding or removing surgeries from the average
+  immediately changes all relative scores.
+- The first surgery ever added to the database always receives a relative
+  efficiency score of 100 (it becomes its own baseline).
+
+================================================================================

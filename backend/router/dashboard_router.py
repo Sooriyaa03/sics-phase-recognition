@@ -10,6 +10,7 @@ from backend.analytics.dashboard_engine import (
 )
 from backend.analytics.surgery_store import SURGERY_DB
 from backend.analytics.current_prediction import get_current_prediction
+from backend.analytics.competency import assess_competency
 
 router = APIRouter()
 
@@ -60,6 +61,9 @@ def dashboard_summary():
     is_in_db = any(s["video_name"] == latest.get("video_name") for s in SURGERY_DB) if SURGERY_DB else False
 
     return {
+        # Scorecard
+        "scorecard": assess_competency(latest, average_counts) if average_counts else None,
+
         # Phase comparisons
         "average_phase_durations": average_counts,
         "current_phase_durations": dict(current_counts),

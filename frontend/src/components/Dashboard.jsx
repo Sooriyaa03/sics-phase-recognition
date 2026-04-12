@@ -4,9 +4,12 @@ import {
   ResponsiveContainer, LineChart, Line,
   CartesianGrid, Legend, Cell
 } from "recharts";
+import Scorecard from "./Scorecard";
+import TrainerDashboard from "./TrainerDashboard";
 
 export default function Dashboard() {
   const [data, setData] = useState(null);
+  const [innerTab, setInnerTab] = useState("analytics");
 
   useEffect(() => {
     fetch("http://localhost:8000/dashboard/summary")
@@ -145,12 +148,28 @@ export default function Dashboard() {
     <div style={container}>
       <div style={titleRow}>
         <h2 style={title}>Surgical Analytics</h2>
-        {data.current_video_name && !data.current_included_in_average && (
-          <button onClick={handleAddToAverage} style={addButton}>
-            Add to Average
-          </button>
+        <div style={innerTabsRow}>
+          {[["analytics","Analytics"],["scorecard","Scorecard"],["trainer","Trainer View"]].map(([k,l]) => (
+            <button key={k} style={innerTab===k ? activeInnerTab : innerTabBtn} onClick={() => setInnerTab(k)}>{l}</button>
+          ))}
+        </div>
+        {data?.current_video_name && !data?.current_included_in_average && innerTab === "analytics" && (
+          <button onClick={handleAddToAverage} style={addButton}>Add to Average</button>
         )}
       </div>
+
+      {/* ================= SCORECARD TAB ================= */}
+      {innerTab === "scorecard" && (
+        <Scorecard scorecard={data?.scorecard} surgeonName={data?.current_surgeon} />
+      )}
+
+      {/* ================= TRAINER TAB ================= */}
+      {innerTab === "trainer" && (
+        <TrainerDashboard />
+      )}
+
+      {/* ================= ANALYTICS TAB ================= */}
+      {innerTab === "analytics" && (<>
 
       {/* ================= SUMMARY STATS ================= */}
       <div style={summaryGrid}>
@@ -290,14 +309,23 @@ export default function Dashboard() {
           </ResponsiveContainer>
         </div>
       </div>
+      </>)}
     </div>
   );
 }
 
 /* styles */
 const container = { display:"flex", flexDirection:"column", gap:"1.4rem" };
-const titleRow = { display:"flex", justifyContent:"space-between", alignItems:"center" };
+const titleRow = { display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:"0.6rem" };
 const title = { fontSize:"1.1rem", fontWeight:600 };
+
+const innerTabsRow = { display:"flex", gap:"0.4rem" };
+const innerTabBtn = {
+  padding: "4px 12px", borderRadius: "6px", fontSize: "0.82rem",
+  border: "1px solid var(--border-subtle)", background: "transparent",
+  cursor: "pointer", color: "var(--text-secondary)",
+};
+const activeInnerTab = { ...innerTabBtn, background: "var(--accent)", color: "#fff", border: "none" };
 
 const addButton = {
   padding: "8px 16px",
